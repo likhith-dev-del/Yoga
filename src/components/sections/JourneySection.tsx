@@ -7,8 +7,6 @@ import {
   ChevronRightIcon,
   ExpandIcon,
   MapPinIcon,
-  PauseIcon,
-  PlayIcon,
 } from '../ui/Icons';
 import { Lightbox, type LightboxItem } from '../ui/Lightbox';
 import { MediaFrame } from '../ui/MediaFrame';
@@ -26,7 +24,7 @@ const SCROLL_SPEED_PX_PER_SEC = 44;
 
 export function JourneySection() {
   const [filter, setFilter] = useState<GalleryFilter>('all');
-  const [isAutoPlaying, setIsAutoPlaying] = useState(() => {
+  const [isAutoPlaying] = useState(() => {
     if (typeof window === 'undefined') return true;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
@@ -280,26 +278,6 @@ export function JourneySection() {
               </div>
 
               <div className="flex items-center gap-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsAutoPlaying((prev) => !prev)}
-                  aria-pressed={!isAutoPlaying}
-                  aria-label={isAutoPlaying ? 'Pause automatic scrolling' : 'Resume automatic scrolling'}
-                  className="inline-flex items-center gap-xs px-md py-sm rounded-full bg-canvas border border-border-subtle text-ink-primary hover:bg-surface-stone transition-colors font-label text-label-sm"
-                >
-                  {isAutoPlaying ? (
-                    <>
-                      <PauseIcon className="w-3.5 h-3.5" />
-                      <span>Pause</span>
-                    </>
-                  ) : (
-                    <>
-                      <PlayIcon className="w-3.5 h-3.5" />
-                      <span>Play</span>
-                    </>
-                  )}
-                </button>
-
                 <button
                   type="button"
                   onClick={() => scrollTrack('prev')}
