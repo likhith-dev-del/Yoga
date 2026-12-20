@@ -1,14 +1,23 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { EnquiryPayload, EnquirySubmissionResult } from '../types/studio';
 
+function stripSurroundingQuotes(raw: string): string {
+  return raw.trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
 function normalizeSupabaseUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('your-project-ref')) {
+  let cleaned = stripSurroundingQuotes(raw);
+  if (!cleaned || cleaned.includes('your-project-ref')) {
     return '';
   }
 
+  // Handle pasted Supabase host without protocol (common in dashboard env forms)
+  if (!/^https?:\/\//i.test(cleaned) && /^[a-z0-9.-]+\.supabase\.co/i.test(cleaned)) {
+    cleaned = `https://${cleaned}`;
+  }
+
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(cleaned);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return '';
     }
@@ -18,13 +27,35 @@ function normalizeSupabaseUrl(raw: string): string {
   }
 }
 
-const supabaseUrl = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL ?? '');
-const supabasePublishableKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+const rawUrl = import.meta.env.VITE_SUPABASE_URL ?? '';
+const rawPublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
+const rawAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY ?? '';
+
+const cleanedUrl = stripSurroundingQuotes(rawUrl);
+const supabaseUrl = normalizeSupabaseUrl(rawUrl);
+
+const cleanedPublishableKey = stripSurroundingQuotes(rawPublishableKey);
+const cleanedAnonKey = stripSurroundingQuotes(rawAnonKey);
+const supabasePublicKey = cleanedPublishableKey || cleanedAnonKey;
 
 const isPlaceholderKey =
-  !supabasePublishableKey || supabasePublishableKey.includes('your_key_here');
+  !supabasePublicKey || supabasePublicKey.includes('your_key_here');
 
 export const isSupabaseConfigured = Boolean(supabaseUrl) && !isPlaceholderKey;
+
+// Temporary boolean-only diagnostics (never logs credentials or partial values)
+export const supabaseEnvDiagnostics = {
+  hasUrlEnv: Boolean(rawUrl.trim()),
+  urlValid: Boolean(supabaseUrl),
+  urlHadQuotes: /^["']|["']$/.test(rawUrl.trim()),
+  urlMissingProtocol: Boolean(cleanedUrl) && !/^https?:\/\//i.test(cleanedUrl),
+  hasPublishableKeyEnv: Boolean(cleanedPublishableKey),
+  hasAnonKeyFallbackEnv: Boolean(cleanedAnonKey),
+  keyValid: !isPlaceholderKey,
+  configured: isSupabaseConfigured,
+};
+
+console.info('[Master J Yoga] Supabase config check:', supabaseEnvDiagnostics);
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -34,7 +65,7 @@ function getSupabaseClient(): SupabaseClient | null {
   }
 
   if (!cachedClient) {
-    cachedClient = createClient(supabaseUrl, supabasePublishableKey, {
+    cachedClient = createClient(supabaseUrl, supabasePublicKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
